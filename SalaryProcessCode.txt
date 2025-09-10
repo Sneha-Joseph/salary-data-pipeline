@@ -1,0 +1,55 @@
+import csv
+import json
+import boto3
+
+def lambda_handler(event, context):
+    
+    event_params = event["Records"][0]
+    bucket = event_params["s3"]["bucket"]["name"]
+    key = event_params["s3"]["object"]["key"]
+    
+    print("Bucket:", bucket)
+    print("Key:", key)
+    
+    s3_resource = boto3.resource('s3')
+    s3_object = s3_resource.Object(bucket, key)
+    
+    data = s3_object.get()['Body'].read().decode('utf-8').splitlines()
+    
+    lines = csv.reader(data)
+    headers = next(lines)
+    print("Headers:", headers)
+    
+    list_data = list(lines)
+    print("Data rows:", list_data)
+    
+    india = []
+    us = []
+    for i in list_data:
+        print("Processing row:", i)
+        country = i[3].strip().lower()
+        try:
+            salary = int(i[2])
+        except ValueError:
+            salary = 0
+            print("Invalid salary data:", i[2])
+        
+        if country == 'india':
+            india.append(salary)
+        else:
+            us.append(salary)
+    
+    total_india = sum(india)
+    total_us = sum(us)
+    print('Total India salary spend is', total_india)
+    print('Total US salary spend is', total_us)
+    
+    file_content = f"total india,us salary spend is ,{total_india},{total_us}"
+    if key == 'employee3.csv':
+        s3 = boto3.client('s3')
+        s3.put_object(Body=file_content, Bucket=bucket, Key='agg')
+    
+    return {
+        'statusCode': 200,
+        'body': json.dumps('Hello from Lambda!')
+    }
